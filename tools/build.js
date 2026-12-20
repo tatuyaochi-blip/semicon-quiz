@@ -3048,6 +3048,7 @@ ${nwFigs.map(x => figureHtml(x.svg, x.id)).join('\n')}` : '';
       // (2026-10-29: 10/26 の検索表示の急落を受け、薄いページを減らす。以前は「問題に出てこず解説もない」ときだけ noindex だった)
       // 2026-11-13: 英語の用語ページは、Search Console で10位前後に入っているもの(config.enTermIndex)だけ検索に出す。
       // ほかは 60〜80 位でクリックがほぼ 0 のため(quality/next.md)。ページは残し、サイトの中からは今までどおり読める
+      // 2026-12-20: 3か月の実績(クリックがあり15位以内、または表示30回以上で10位以内)で32件に広げた
       noindex: (!nw && !g.about?.length && !faq.length && !learnByTerm.has(g.key)) || (code === 'en' && Array.isArray(config.enTermIndex) && !config.enTermIndex.includes(termSlug[g.key])),
       jsonld: [
         crumbs([t('breadcrumb_top'), home], [S.nav_glossary, `${home}glossary/`], [g.term, termUrl]),
