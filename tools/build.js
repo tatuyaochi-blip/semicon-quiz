@@ -838,6 +838,10 @@ ${profile ? String(profile).split(/\n+/).map(x => `<p>${esc(x)}</p>`).join('\n')
   const built = new Map();
   function page({ path: p, alt, fallback = x => x.path, out: file, title, fullTitle, description, noindex, scripts = [], ads = true, langBanner = true, jsonld = null, content }) {
     if (isDropped(p.slice(L.path.length))) return; // 外したページは作らない(config.dropPages)
+    // 韓国語は config.koIndex に挙げたページだけを検索に出す(2026-12-23 運営者の判断。ほかは noindex にしてサイトマップと hreflang からも外れる)
+    // built(資料のトップのタイル)には、この判断の前の noindex を使う(タイルからは今までどおり行ける)
+    const listed = !noindex;
+    if (L.code === 'ko' && Array.isArray(config.koIndex) && !config.koIndex.includes(p.slice(L.path.length))) noindex = true;
     // 本文の数式と単位を整える(添字、行が切れないスペース)。タグの中・script・pre・入力欄は触らない(src/js/mathify.js)
     // 更新日の判定には整形前の本文を使う(整形の変更だけで全ページの更新日が変わらないように)。
     // 更新日の表示と「作り方」の注記(<!--nohash-->…<!--/nohash-->)も判定から外す(表示した日付で本文が変わり、更新日が毎回動かないように)
@@ -866,7 +870,7 @@ ${profile ? String(profile).split(/\n+/).map(x => `<p>${esc(x)}</p>`).join('\n')
       const heads = [...(inner.match(/<thead>[\s\S]*?<\/thead>/)?.[0] ?? '').matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(x => x[1].replace(/<[^>]*>/g, '').replace(/"/g, '&quot;')).slice(1);
       return m.replace(/<tr>([\s\S]*?)<\/tr>/g, (row, cells) => { let i = 0; return row.replace(/<td>/g, () => `<td data-label="${heads[i++] ?? ''}">`); });
     });
-    if (!noindex) built.set(p, { title: title ?? fullTitle ?? '', description: description ?? '' });
+    if (listed) built.set(p, { title: title ?? fullTitle ?? '', description: description ?? '' });
     const url = baseUrl + p;
     const tt = fullTitle || (title ? `${title} | ${siteName}` : siteName);
     const alts = langs.filter(x => alt[x.code] != null);
@@ -3147,6 +3151,8 @@ const typeOfUrl = url => {
 const sitemapFiles = [];
 for (const L of langs) for (const type of [...SITEMAP_TYPES, 'other']) {
   const list = sitemap.filter(({ url }) => langOfUrl(url) === L.code && typeOfUrl(url) === type);
+  // Search Console に個別に送ったサイトマップのうち、載せるページがなくなったものは空のファイルを残す(404 にならないように)。目次には載せない
+  if (!list.length && ['ko-tools'].includes(`${L.code}-${type}`)) write(`sitemaps/${L.code}-${type}.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n`);
   for (let i = 0; i < list.length; i += SITEMAP_MAX) {
     const part = list.slice(i, i + SITEMAP_MAX);
     const name = `sitemaps/${L.code}-${type}${i ? `-${i / SITEMAP_MAX + 1}` : ''}.xml`;
