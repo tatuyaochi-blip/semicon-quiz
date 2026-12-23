@@ -87,6 +87,12 @@ export function validate() {
     try { for (const q of readJSON(`data/questions/${f}`)) allQ.set(q.id, q); } catch {}
   }
   const glossaryTerms = new Set(readJSON('data/glossary.json').map(g => g.term));
+  // 用語ページの図(figure)と次に読む用語(next)、比較ページの図(figures)は、実在するものだけ(2026-12-23)
+  for (const g of readJSON('data/glossary.json')) {
+    if (g.figure && !figs[g.figure]) errors.push(`data/glossary.json: "${g.term}" の figure "${g.figure}" が data/figures/ にありません`);
+    for (const k of g.next ?? []) if (!glossaryTerms.has(k) || k === g.term) errors.push(`data/glossary.json: "${g.term}" の next "${k}" が用語集にないか、自分自身です`);
+  }
+  for (const e of readJSON('data/compare.json')) for (const id of e.figures ?? []) if (!figs[id]) errors.push(`data/compare.json: "${e.slug}" の figures "${id}" が data/figures/ にありません`);
   const opt = p => (fs.existsSync(path.join(root, p)) ? readJSON(p) : {});
   const pages = code => (fs.existsSync(path.join(root, 'src/pages', code)) ? fs.readdirSync(path.join(root, 'src/pages', code)).filter(f => f.endsWith('.html')) : []);
   const def = config.languages[0].code;
