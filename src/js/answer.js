@@ -31,7 +31,7 @@ for (const box of document.querySelectorAll('[data-qid]')) {
     verdict.textContent = ok ? box.dataset.correct : box.dataset.incorrect;
     details.before(verdict);
     details.open = true;
-    box.querySelector('.q-continue')?.removeAttribute('hidden');
+    for (const el of box.querySelectorAll('.q-continue')) el.removeAttribute('hidden');
     store.record(box.dataset.qid, box.dataset.cat, ok);
     track('answer', { source: box.classList.contains('q-page') ? 'qpage' : 'qmini', category: box.dataset.cat, ok });
   }

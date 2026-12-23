@@ -760,13 +760,20 @@ function buildLang(L) {
 
   // トップの例題: 訪問した人がその場で1問解ける(answer.js)。この言語に訳のある問題だけ
   const sampleQ = (() => { const cat = live.find(c => qs[c.id].some(q => q.id === config.homeSample)); const q = cat && qs[cat.id].find(x => x.id === config.homeSample); return q && !q.code ? { ...q, cat: cat.id, catName: cat.name } : null; })();
+  // 例題を解いた後に出す、この問題の用語(問題文に出てくる語を先に、3語まで)。解いた後の行き先を「次の9問」と「用語を読む」の2つにする(2026-12-23)
+  const sampleTerms = (() => {
+    if (!sampleQ) return [];
+    const ids = text => linkTerms(text, matcher, skipIn(sampleQ.cat)).filter(x => typeof x !== 'string').map(x => x.id);
+    return [...new Set([...ids(sampleQ.question), ...sampleQ.choices.flatMap(ch => ids(ch)), ...ids(sampleQ.explanation)])].slice(0, 3);
+  })();
   const heroSample = sampleQ ? `<aside class="hero-sample" aria-labelledby="hero-sample-h">
     <p class="hero-sample-h" id="hero-sample-h">${esc(t('home_sample'))}</p>
     <article class="q-mini"${qData(sampleQ)}>
       <p class="hero-sample-tag"><span>${esc(t('home_sample_tag'))}</span> ${esc(sampleQ.catName)}</p>
       <h2 class="hero-sample-q">${esc(sampleQ.question)}</h2>
       <ol class="q-choices">${sampleQ.choices.map((ch, k) => `<li><span class="choice-mark">${mark(k)}</span><span class="choice-text">${esc(mathMarkIn(ch))}</span></li>`).join('')}</ol>
-      <details class="q-answer"><summary>${esc(t('answer_toggle'))}</summary><p class="verdict ok">${esc(t('answer_is', { mark: mark(sampleQ.answer), text: sampleQ.choices[sampleQ.answer] }))}</p><p class="explanation">${esc(mathMark(sampleQ.explanation))}</p></details>
+      <details class="q-answer"><summary>${esc(t('answer_toggle'))}</summary><p class="verdict ok">${esc(mathMarkIn(t('answer_is', { mark: mark(sampleQ.answer), text: sampleQ.choices[sampleQ.answer] })))}</p><p class="explanation">${linked(mathMark(sampleQ.explanation), sampleQ.cat)}</p></details>
+      ${sampleTerms.length ? `<div class="q-continue sample-terms" hidden><p>${esc(t('home_sample_terms'))}</p><ul>${sampleTerms.map(id => `<li><a class="chip" href="${home}term/${termSlug[id]}/" data-track="home_sample_term">${esc(terms.find(g => g.key === id).term)}</a></li>`).join('')}</ul></div>` : ''}
       <p class="q-continue" hidden><a class="btn btn-primary btn-block" href="${home}quiz/?mode=category&amp;c=${sampleQ.cat}&amp;n=9&amp;skip=${sampleQ.id}" rel="nofollow" data-track="home_sample_continue">${esc(t('q_continue', { name: sampleQ.catName }))}</a></p>
     </article>
   </aside>` : '';
@@ -788,8 +795,6 @@ function buildLang(L) {
     // 問い合わせフォーム: 日本語のページは日本語のフォーム、ほかの言語は(その言語のフォームがなければ)英語のフォーム
     contactFormUrl: esc(typeof config.contactFormUrl === 'object' ? config.contactFormUrl[code] ?? config.contactFormUrl[code === defLang ? defLang : mainLang] ?? config.contactFormUrl[defLang] : config.contactFormUrl),
     categoryList, glossaryList, courseList, compareIndex, figureGallery, figureLd,
-    // トップの開始ボタンの下: 学習コースへの案内(コースの一覧は分野の一覧より下にある)
-    courseHint: liveCourses.length ? `<p class="hero-note"><a href="#courses">${esc(t('home_course_hint'))} → ${esc(t('course_heading'))}</a></p>` : '',
     topModes: modeCards(modes.filter(m => m.scope.includes('top'))),
     // トップ下部の「ほかの練習方法」(ランダム10問は上の入口にあるので除く)
     moreModes: modeCards(modes.filter(m => m.scope.includes('top') && m.id !== 'random')).replace('mode-grid', 'mode-grid compact'),
