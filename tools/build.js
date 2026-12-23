@@ -2875,7 +2875,7 @@ ${used.length ? `<section>
       </tbody>
     </table>
   </div>
-  <p class="muted compare-note">${esc(t('compare_note'))}</p>
+  <p class="muted compare-note">${esc(t('compare_note'))}</p>${(e.figures ?? []).map(id => ({ id, svg: localizeFigure(figs[id], figT[id], isDef) })).filter(x => x.svg).map(x => `\n  ${figureHtml(x.svg, x.id)}`).join('')}
 </article>
 ${rail({ toc: [['when', t('compare_when')], faq.length && ['faq', t('compare_faq')], quiz.length && ['check', t('compare_quiz')], keyTerms.length && ['terms', t('compare_terms')], relatedCmp(e).length && ['more', t('compare_more')]].filter(Boolean),
     c, track: 'compare_rail_quiz', lists: [[t('term_related'), keyTerms.slice(0, 6).map(x => [`${home}term/${termSlug[x.key]}/`, x.term])], [t('compare_more'), relatedCmp(e).slice(0, 4).map(x => [cmpUrl(x), cmpShort(x)])]] })}
@@ -2965,7 +2965,9 @@ ${cmpSection(t('compare_more'), relatedCmp(e)).replace('<section>', '<section id
   for (const g of terms) {
     // 問題文に用語が出てくる問題を先に並べる
     const list = termQs.get(g.key).sort((a, b) => b.inQ - a.inQ);
-    const fig = list.find(q => q.inQ && q.figureSvg);
+    // 図: 用語集で指定した図(figure)を優先し、なければ問題文にこの語が出てくる問題の図を使う(2026-12-23)
+    const ownFig = g.figure && localizeFigure(figs[g.figure], figT[g.figure], isDef);
+    const fig = ownFig ? { figureSvg: ownFig, figureId: g.figure } : list.find(q => q.inQ && q.figureSvg);
     // 関連する用語: 同じ問題によく一緒に出てくる語 → 同じ分野の語
     const co = new Map();
     for (const q of list) for (const id of q.ids) if (id !== g.key) co.set(id, (co.get(id) || 0) + 1);
@@ -3029,9 +3031,22 @@ ${nwFigs.map(x => figureHtml(x.svg, x.id)).join('\n')}` : '';
   ${termCmp.length ? cmpCards(termCmp) : ''}
 </section>` : '';
     if (nw) related.unshift(...(nw.terms ?? []).map(k => terms.find(x => x.key === k)).filter(x => x && !related.includes(x)));
+    // 次に読む用語(用語集の next。2026-12-23): 解説のすぐ後に、定義の1文目を添えたカードで出す。この言語に訳のない語は出さない。
+    // 同じ語を「関連する用語」に重ねて出さない
+    const next = (g.next ?? []).map(k => terms.find(x => x.key === k)).filter(Boolean);
+    for (const x of next) if (related.includes(x)) related.splice(related.indexOf(x), 1);
+    // 「〇〇の略。」のような略語の説明だけの1文目は飛ばす
+    const sentences = s => s.match(/.+?(?:[。！？]|[.!?](?=\s|$)|$)/g).map(x => x.trim()).filter(Boolean);
+    const firstSentence = s => sentences(s).find(x => !/(の略|的縮寫|의 약자|약어)[。.]?$|^(Abbreviation|Short) (of|for)\b/i.test(x)) ?? s;
+    const nextHtml = next.length ? `<section class="term-next" id="next">
+  <h2>${esc(t('term_next'))}</h2>
+  <ul class="cmp-list">${next.map(x => `
+    <li><a class="cmp-card" href="${home}term/${termSlug[x.key]}/" data-track="term_next"><strong>${esc(x.term)}</strong><span>${esc(short(firstSentence(x.desc), code === 'en' ? 130 : 90))}</span></a></li>`).join('')}
+  </ul>
+</section>` : '';
     const termUrl = `${home}term/${termSlug[g.key]}/`;
     // 右の欄(PC)と、定義のすぐ下の横スクロールの目次(スマホ)に出す、このページの見出し
-    const toc = [...about.map((x, k) => [`s${k + 1}`, x.h]), practiceHtml && ['practice', t('term_practice', { term: g.term })], faq.length && ['faq', t('compare_faq')],
+    const toc = [...about.map((x, k) => [`s${k + 1}`, x.h]), nextHtml && ['next', t('term_next')], practiceHtml && ['practice', t('term_practice', { term: g.term })], faq.length && ['faq', t('compare_faq')],
       rest.length && ['questions', t('term_questions', { term: g.term, n: rest.length })], related.length && ['related', t('term_related')]].filter(Boolean);
     // 英語名を添える言語(繁体字など。英語の用語名に「中文」「是什麼」を付けて調べる人が多い)では、用語名に英語名が含まれていなければ添える
     // 用語名にもうカッコ(略語や別名)があるときは、カッコが重なるので添えない
@@ -3074,7 +3089,7 @@ ${nwFigs.map(x => figureHtml(x.svg, x.id)).join('\n')}` : '';
 ${rail({ toc, c, lists: [[t('term_related'), related.slice(0, 6).map(x => [`${home}term/${termSlug[x.key]}/`, x.term])]], track: 'term_rail_quiz' })}
 <div class="term-body">
 ${newsHtml ? `${newsHtml}\n` : ''}${aboutHtml}
-${diffHtml ? `${diffHtml}\n` : ''}${practiceHtml}
+${diffHtml ? `${diffHtml}\n` : ''}${nextHtml ? `${nextHtml}\n` : ''}${practiceHtml}
 ${faqHtml}
 ${rest.length ? `<section id="questions">
   <h2>${esc(t('term_questions', { term: g.term, n: rest.length }))}</h2>
